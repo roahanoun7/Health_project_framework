@@ -79,7 +79,7 @@ class ResultsPage(tk.Frame):
         d2_results = self.controller.d2_results
         pasat_results = self.controller.pasat_results
 
-        QA_score = self.controller.QA_done # for the qustions i should update it
+        QA_score = self.controller.QA_done 
         reading_QA_results = self.controller.reading_QA_results
 
         date_time = self.controller.date_time

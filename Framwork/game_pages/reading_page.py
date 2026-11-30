@@ -3,6 +3,8 @@
 # See LICENSE.txt
 
 from datetime import datetime
+from math import ceil
+import time
 import tkinter as tk
 
 from game_pages.reading_material import (
@@ -21,6 +23,7 @@ SURFACE_COLOR = "#1e293b"
 BUTTON_BG = "#38bdf8"
 BUTTON_FG = "#06202e"
 BUTTON_ACTIVE_BG = "#7dd3fc"
+QUESTION_TIME_LIMIT_SECONDS = 10
 
 
 class ReadingPage(tk.Frame):
@@ -36,6 +39,8 @@ class ReadingPage(tk.Frame):
         self.option_buttons = []
         self.answer_var = tk.StringVar()
         self.question_shown_at = None
+        self.question_deadline = None
+        self.question_timer_id = None
         self.started_at = None
         self.test_finished = False
 
@@ -77,6 +82,14 @@ class ReadingPage(tk.Frame):
             fg=FG_COLOR,
         )
         self.question_progress.pack(pady=(0, 8))
+        self.question_timer_label = tk.Label(
+            self.question_view,
+            text="",
+            font=FONT,
+            bg=BG_COLOR,
+            fg=FG_COLOR,
+        )
+        self.question_timer_label.pack(pady=(0, 8))
 
         card = tk.Frame(
             self.question_view,
@@ -177,6 +190,7 @@ class ReadingPage(tk.Frame):
                 "number of sections."
             )
 
+        self._cancel_question_timer()
         self.material = material
         self.sections_read = sections_read
         self.question_index = 0
@@ -221,6 +235,7 @@ class ReadingPage(tk.Frame):
     def _show_question(self):
         if self.material is None:
             raise RuntimeError("Reading material has not been loaded.")
+        self._cancel_question_timer()
         question = self.questions[self.question_index]
         is_right_to_left = self.material.language_code in ("ar", "fa")
 
@@ -245,7 +260,29 @@ class ReadingPage(tk.Frame):
         self.question_status.config(text="")
         self.submit_answer_button.config(state="disabled")
         self.question_shown_at = datetime.now().astimezone()
+        self.question_deadline = time.monotonic() + QUESTION_TIME_LIMIT_SECONDS
         self.question_view.tkraise()
+        self._update_question_timer()
+
+    def _cancel_question_timer(self):
+        if self.question_timer_id is not None:
+            self.after_cancel(self.question_timer_id)
+            self.question_timer_id = None
+        self.question_deadline = None
+
+    def _update_question_timer(self):
+        self.question_timer_id = None
+        if self.question_deadline is None or self.test_finished:
+            return
+
+        remaining = max(0, ceil(self.question_deadline - time.monotonic()))
+        self.question_timer_label.config(
+            text=f"Time remaining: {remaining} seconds"
+        )
+        if remaining == 0:
+            self._record_answer(None)
+            return
+        self.question_timer_id = self.after(1000, self._update_question_timer)
 
     def _answer_selected(self):
         self.question_status.config(text="")
@@ -254,13 +291,24 @@ class ReadingPage(tk.Frame):
     def submit_answer(self):
         if self.material is None or self.question_shown_at is None:
             raise RuntimeError("No comprehension question is currently active.")
+        if (
+            self.question_deadline is not None
+            and time.monotonic() >= self.question_deadline
+        ):
+            self._record_answer(None)
+            return
         selected_option = self.answer_var.get()
         if not selected_option:
             self.question_status.config(text="Select an answer before continuing.")
             return
 
+        self._record_answer(int(selected_option) - 1)
+
+    def _record_answer(self, selected_index):
+        if self.material is None or self.question_shown_at is None:
+            raise RuntimeError("No comprehension question is currently active.")
+        self._cancel_question_timer()
         question: ReadingQuestion = self.questions[self.question_index]
-        selected_index = int(selected_option) - 1
         self.controller.reading_QA_results.append(
             {
                 "context_id": (
@@ -272,12 +320,17 @@ class ReadingPage(tk.Frame):
                 "question_id": question.question_id,
                 "question": question.question,
                 "correct_answer": question.options[question.correct_option - 1],
-                "player_answer": question.options[selected_index],
+                "player_answer": (
+                    question.options[selected_index]
+                    if selected_index is not None
+                    else None
+                ),
                 "show_question": self.question_shown_at.isoformat(
                     timespec="milliseconds"
                 ),
             }
         )
+        self.question_shown_at = None
         self.controller.QA_done += 1
 
         if self.question_index + 1 < len(self.questions):
@@ -289,6 +342,7 @@ class ReadingPage(tk.Frame):
     def _finish_questions(self):
         if self.test_finished or self.started_at is None:
             return
+        self._cancel_question_timer()
         self.test_finished = True
         finished_at = datetime.now().astimezone()
         self.controller.add_game_timestamp(
@@ -299,7 +353,7 @@ class ReadingPage(tk.Frame):
         )
         self.completion_message.config(
             text=(
-                f"You read {self.sections_read} section(s) and answered "
+                f"You read {self.sections_read} section(s) and completed "
                 f"{len(self.questions)} question(s)."
             )
         )

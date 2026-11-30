@@ -175,9 +175,11 @@ class StudySessionPage(tk.Frame):
         self.timer_id = self.after(1000, self._update_timer)
 
     def finish_session(self):
+        """Handle manual early completion; remove with the button for fixed-length sessions."""
         self._finish_session()
 
     def _finish_session(self):
+        """Complete the session and clean up; also called when the 25-minute timer expires."""
         if not self.active:
             return
         self.active = False
@@ -209,6 +211,7 @@ class ActivityBreakPage(tk.Frame):
         )
         self.timer_label._theme_role = "title"
         self.timer_label.pack(pady=20)
+        # skip button
         tk.Button(
             self,
             text="Skip break (temporary)",
@@ -240,6 +243,8 @@ class ActivityBreakPage(tk.Frame):
             self._finish_break()
             return
         self.timer_id = self.after(1000, self._update_timer)
+
+    # these two methods i will delete it when we delete the skip button 
 
     def skip_break(self):
         self._finish_break()

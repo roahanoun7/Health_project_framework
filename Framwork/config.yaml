@@ -1,3 +1,3 @@
-data_folder_path: 'data/Technology_5_Languages_Complete_80_Questions'
+data_folder_path: 'data/results_files'
 break_schedule_path: 'data/break_schedule.xlsx'
 participants_path: 'participants.local.yaml'

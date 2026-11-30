@@ -11,11 +11,13 @@ DEFAULT_TOPIC_ID = "technology"
 DEFAULT_DATA_DIRECTORY = (
     Path(__file__).resolve().parents[1]
     / "data"
-    / "Technology_5_Languages_Complete_80_Questions"
+    / "OmicsResearch_12_Topics_Without_Sections"
 )
+# Each section has two stored questions, but only one is presented.
 QUESTIONS_PER_SECTION = 2
 QUESTIONS_TO_PRESENT_PER_SECTION = 1
 
+# Map accepted participant language names to the codes used in data filenames.
 LANGUAGE_CODES = {
     "ar": "ar",
     "arabic": "ar",
@@ -31,6 +33,7 @@ LANGUAGE_CODES = {
     "dutch": "nl",
 }
 
+# Recognize section headings in each supported language.
 SECTION_HEADER_PATTERNS = {
     "ar": re.compile(r"(?m)^[ \t]*القسم\s+\d+\s*[:：]"),
     "bn-BD": re.compile(r"(?m)^[ \t]*অধ্যায়\s+\d+\s*[:：]"),
@@ -40,8 +43,11 @@ SECTION_HEADER_PATTERNS = {
 }
 
 
+# frozen=True prevents fields from being changed after the record is created.
 @dataclass(frozen=True)
 class ReadingQuestion:
+    """A validated question, its section, answer choices, and correct choice."""
+
     question_id: str
     section_number: int
     question: str
@@ -51,6 +57,8 @@ class ReadingQuestion:
 
 @dataclass(frozen=True)
 class ReadingMaterial:
+    """Validated reading content and questions for one topic and language."""
+
     topic_id: str
     language_code: str
     title: str
@@ -59,6 +67,7 @@ class ReadingMaterial:
 
 
 def _language_code(language: str) -> str:
+    """Normalize a participant's language name to a supported locale code."""
     normalized_language = language.strip().casefold()
     try:
         return LANGUAGE_CODES[normalized_language]
@@ -73,6 +82,7 @@ def _language_code(language: str) -> str:
 
 
 def _split_sections(content: str, language_code: str) -> tuple[str, ...]:
+    """Split passage content by localized headings and reject malformed sections."""
     matches = list(SECTION_HEADER_PATTERNS[language_code].finditer(content))
     if not matches or content[:matches[0].start()].strip():
         raise ValueError(
@@ -98,12 +108,14 @@ def load_reading_material(
     data_directory: Union[Path, str] = DEFAULT_DATA_DIRECTORY,
 ) -> ReadingMaterial:
     """Load a topic's reading sections and questions for the participant language."""
+    # Validate the topic before using it to construct a data-file path.
     if not re.fullmatch(r"[A-Za-z0-9_-]+", topic_id):
         raise ValueError(f"Invalid reading topic ID: {topic_id!r}.")
 
     language_code = _language_code(language)
-    path = Path(data_directory) / f"{topic_id}_{language_code}.json"
+    path = Path(data_directory) / topic_id / f"{topic_id}_{language_code}.json"
     raw_material = json.loads(path.read_text(encoding="utf-8"))
+    # Validate the file's metadata and reading passage before parsing questions.
     if not isinstance(raw_material, dict):
         raise ValueError(f"{path} must contain a JSON object.")
     if raw_material.get("language") != language_code:
@@ -133,6 +145,7 @@ def load_reading_material(
             f"expected {expected_question_count}."
         )
 
+    # Validate each JSON question and convert it into a typed record.
     questions = []
     for index, raw_question in enumerate(raw_questions):
         if not isinstance(raw_question, dict):
@@ -165,6 +178,7 @@ def load_reading_material(
         questions.append(
             ReadingQuestion(
                 question_id=question_id,
+                # The question list stores a fixed number of questions per section.
                 section_number=index // QUESTIONS_PER_SECTION + 1,
                 question=question_text,
                 options=tuple(options),

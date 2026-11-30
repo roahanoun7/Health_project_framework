@@ -5,13 +5,12 @@ Run:  python pasat.py        (Python 3.9+, nothing to install)
 
 How it works: a digit (1-9) appears every few seconds. The participant adds it to
 the digit BEFORE it and types the sum. No Enter needed: whatever is in the field
-when the next digit appears is recorded as the answer. Every answer is saved to
-CSV files in the "data" folder, ready to load with pandas.
+when the next digit appears is recorded as the answer. When run in the study
+framework, PASAT summary metrics are included in the whole-game results.
 
 Timing: response_time_ms = first keystroke after the digit appeared,
         last_key_ms      = last keystroke (answer complete).
 """
-import csv
 import platform
 import random
 import subprocess
@@ -30,7 +29,6 @@ TIMEPOINTS = ["pre_break", "post_break", "final"]
 SESSIONS = ["1", "2", "3"]
 
 BASE = Path(__file__).parent
-DATA_DIR = BASE / "data"      # CSV files are saved here
 AUDIO_DIR = BASE / "audio"    # spoken digits 1.wav ... 9.wav (create them with make_audio.py)
 USE_AUDIO = True              # False = no voice, even if the audio files exist
 
@@ -39,6 +37,16 @@ BG, CARD, CARD2 = "#0f172a", "#1e293b", "#334155"
 TEXT, MUTED = "#e2e8f0", "#94a3b8"
 ACCENT, GOOD, BAD = "#38bdf8", "#34d399", "#f87171"
 FONT = "Helvetica"
+COLOR_KEYS = {
+    BG: "background",
+    CARD: "surface",
+    CARD2: "surface_alt",
+    TEXT: "foreground",
+    MUTED: "muted",
+    ACCENT: "accent",
+    GOOD: "good",
+    BAD: "bad",
+}
 # ======================================================================
 
 
@@ -85,47 +93,154 @@ def play_audio(digit):
         print("Audio problem:", error)
 
 
-def append_csv(path, rows):
-    """Add rows to a CSV file. The header is written only when the file is new."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    is_new = not path.exists()
-    with open(path, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        if is_new:
-            writer.writeheader()
-        writer.writerows(rows)
-
-
 def label(parent, text, size=14, color=TEXT, bold=False, **kw):
-    return tk.Label(parent, text=text, bg=parent["bg"], fg=color,
-                    font=(FONT, size, "bold" if bold else "normal"), **kw)
+    widget = tk.Label(parent, text=text, bg=parent["bg"], fg=color,
+                      font=(FONT, size, "bold" if bold else "normal"), **kw)
+    widget._pasat_foreground_key = COLOR_KEYS.get(color, "foreground")
+    return widget
 
 
 def button(parent, text, command, primary=True):
     """A flat button (a Label, so it looks the same on Windows, Mac and Linux)."""
-    bg, fg = (ACCENT, "#06202e") if primary else (CARD2, TEXT)
+    colors = getattr(parent, "_pasat_theme_colors", None) or {}
+    bg, fg = (
+        (colors.get("button", ACCENT), colors.get("button_foreground", "#06202e"))
+        if primary
+        else (colors.get("surface_alt", CARD2), colors.get("foreground", TEXT))
+    )
     b = tk.Label(parent, text=text, bg=bg, fg=fg, font=(FONT, 13, "bold"),
                  padx=30, pady=12, cursor="hand2")
+    b._pasat_button_primary = primary
     b.bind("<Button-1>", lambda e: command())
-    b.bind("<Enter>", lambda e: b.config(bg="#7dd3fc" if primary else "#475569"))
-    b.bind("<Leave>", lambda e: b.config(bg=bg))
+    b.bind("<Enter>", _button_enter)
+    b.bind("<Leave>", _button_leave)
     return b
+
+
+def _button_enter(event):
+    widget = event.widget
+    colors = getattr(widget, "_pasat_theme_colors", {})
+    widget.config(
+        bg=colors.get("hover", "#7dd3fc")
+        if widget._pasat_button_primary
+        else colors.get("border", "#475569")
+    )
+
+
+def _button_leave(event):
+    widget = event.widget
+    colors = getattr(widget, "_pasat_theme_colors", {})
+    widget.config(
+        bg=colors.get("button", ACCENT)
+        if widget._pasat_button_primary
+        else colors.get("surface_alt", CARD2)
+    )
 
 
 # ---------------------------- the app ----------------------------
 class PasatPage(tk.Frame):
-    def __init__(self, parent, controller=None, results_dir=None):
+    def __init__(self, parent, controller=None):
         super().__init__(parent, bg=BG)
         self.controller = controller
-        self.results_dir = Path(results_dir) if results_dir is not None else DATA_DIR
+        self.theme_colors = {
+            "background": BG,
+            "foreground": TEXT,
+            "surface": CARD,
+            "surface_alt": CARD2,
+            "button": ACCENT,
+            "button_foreground": "#06202e",
+            "hover": "#7dd3fc",
+            "hover_foreground": "#06202e",
+            "border": CARD2,
+            "input": CARD,
+            "input_foreground": TEXT,
+            "muted": MUTED,
+            "accent": ACCENT,
+            "good": GOOD,
+            "bad": BAD,
+        }
+        self._pasat_background_key = "background"
         self.configure(bg=BG)
         self.job = None            # pending timer, so we can cancel it
         self.info = {}             # participant ID, session, condition, timepoint
         self.main = tk.Frame(self, bg=BG)
+        self.main._pasat_background_key = "background"
+        self.main._pasat_theme_colors = self.theme_colors
         self.main.pack(fill="both", expand=True, padx=40, pady=30)
         if self.controller is None:
             self.bind("<Escape>", lambda e: self.show_setup())  # Esc = stop, nothing saved
             self.show_setup()
+
+    def apply_theme(self, colors=None):
+        """Apply the framework palette to PASAT's existing widgets."""
+        if colors is not None:
+            self.theme_colors.update(colors)
+        self.theme_colors.setdefault("good", GOOD)
+        self.theme_colors.setdefault("bad", BAD)
+        self._apply_widget_theme(self, self.theme_colors["background"])
+
+    def _apply_widget_theme(self, widget, parent_background):
+        colors = self.theme_colors
+        background = colors.get(
+            getattr(widget, "_pasat_background_key", None),
+            parent_background,
+        )
+        widget._pasat_theme_colors = colors
+
+        if isinstance(widget, tk.Frame):
+            widget.configure(bg=background)
+        elif isinstance(widget, tk.Label):
+            if getattr(widget, "_pasat_button_primary", None) is not None:
+                primary = widget._pasat_button_primary
+                background = colors["button"] if primary else colors["surface_alt"]
+                foreground = (
+                    colors["button_foreground"] if primary else colors["foreground"]
+                )
+                widget.configure(bg=background, fg=foreground)
+            else:
+                foreground = colors.get(
+                    getattr(widget, "_pasat_foreground_key", "foreground"),
+                    colors["foreground"],
+                )
+                widget.configure(bg=background, fg=foreground)
+        elif isinstance(widget, tk.Entry):
+            background = colors["input"]
+            widget.configure(
+                bg=background,
+                fg=colors["input_foreground"],
+                insertbackground=colors["input_foreground"],
+                selectbackground=colors["hover"],
+                highlightbackground=colors["border"],
+                highlightcolor=colors["accent"],
+            )
+        elif isinstance(widget, tk.Checkbutton):
+            widget.configure(
+                bg=background,
+                fg=colors["foreground"],
+                selectcolor=colors["surface_alt"],
+                activebackground=background,
+                activeforeground=colors["foreground"],
+            )
+        elif isinstance(widget, tk.OptionMenu):
+            background = colors["surface_alt"]
+            widget.configure(
+                bg=background,
+                fg=colors["foreground"],
+                activebackground=colors["hover"],
+                activeforeground=colors["hover_foreground"],
+            )
+            widget.nametowidget(widget.cget("menu")).configure(
+                bg=background,
+                fg=colors["foreground"],
+                activebackground=colors["hover"],
+                activeforeground=colors["hover_foreground"],
+            )
+        elif isinstance(widget, tk.Canvas):
+            background = colors["surface_alt"]
+            widget.configure(bg=background)
+
+        for child in widget.winfo_children():
+            self._apply_widget_theme(child, background)
 
     def clear(self):
         if self.job:
@@ -141,6 +256,7 @@ class PasatPage(tk.Frame):
         label(self.main, "Paced Serial Addition Test  ·  Breakpoint study", 13, MUTED).pack(pady=(0, 24))
 
         card = tk.Frame(self.main, bg=CARD, padx=36, pady=28)
+        card._pasat_background_key = "surface"
         card.pack()
         self.v_pid = tk.StringVar(value=self.info.get("participant_id", ""))
         self.v_ses = tk.StringVar(value=self.info.get("session", SESSIONS[0]))
@@ -178,6 +294,7 @@ class PasatPage(tk.Frame):
         button(card, "Continue", self.check_setup).grid(row=5, column=0, columnspan=3)
         text, color = voice_status()
         label(self.main, text, 12, color).pack(pady=14)
+        self.apply_theme()
 
     def update_timepoint_options(self, *_):
         """Only offer timepoints that are valid for the selected condition."""
@@ -201,6 +318,7 @@ class PasatPage(tk.Frame):
         pid = self.v_pid.get().strip()
         if not pid or not pid.replace("-", "").replace("_", "").isalnum():
             label(self.main, "Enter an ID using letters, numbers, - or _ (no names).", 12, BAD).pack(pady=10)
+            self.apply_theme()
             return
         self.info = {"participant_id": pid, "session": self.v_ses.get(),
                      "condition": self.v_con.get(), "timepoint": self.v_tp.get()}
@@ -230,12 +348,14 @@ class PasatPage(tk.Frame):
                 "Do not add running totals. If you miss one, just carry on.\n"
                 "The first digit needs no answer.")
         box = tk.Frame(self.main, bg=CARD, padx=40, pady=30)
+        box._pasat_background_key = "surface"
         box.pack()
         label(box, text, 15, TEXT, justify="left").pack()
         row = tk.Frame(self.main, bg=BG)
         row.pack(pady=26)
         button(row, "Back", self.show_setup, primary=False).pack(side="left", padx=8)
         button(row, "Start", lambda: self.start_run(self.practice_first)).pack(side="left", padx=8)
+        self.apply_theme()
 
     # ---- screen 3: the test ----
     def start_run(self, practice):
@@ -263,6 +383,7 @@ class PasatPage(tk.Frame):
         self.status.pack(pady=12)
         self.bar = tk.Canvas(self.main, height=8, bg=CARD2, highlightthickness=0)
         self.bar.pack(fill="x", pady=(10, 0))
+        self.apply_theme()
         self.countdown(3)
 
     def countdown(self, n):
@@ -272,7 +393,8 @@ class PasatPage(tk.Frame):
                 self.game_started_at = datetime.now().astimezone()
             self.tick()
             return
-        self.digit_lbl.config(text=str(n), fg=MUTED)
+        self.digit_lbl._pasat_foreground_key = "muted"
+        self.digit_lbl.config(text=str(n), fg=self.theme_colors["muted"])
         self.status.config(text="Get ready…")
         self.job = self.after(1000, self.countdown, n - 1)
 
@@ -287,13 +409,17 @@ class PasatPage(tk.Frame):
         self.onset = time.perf_counter()
         self.t_first = self.t_last = None
         self.entry.delete(0, "end")
-        self.digit_lbl.config(text=str(digit) if SHOW_DIGIT_ON_SCREEN else "•", fg=ACCENT)
+        self.digit_lbl._pasat_foreground_key = "accent"
+        self.digit_lbl.config(
+            text=str(digit) if SHOW_DIGIT_ON_SCREEN else "•",
+            fg=self.theme_colors["accent"],
+        )
         play_audio(digit)
         # progress bar
         self.bar.update_idletasks()
         self.bar.delete("all")
         self.bar.create_rectangle(0, 0, self.bar.winfo_width() * (self.i + 1) / len(self.digits), 8,
-                                  fill=ACCENT, width=0)
+                                  fill=self.theme_colors["accent"], width=0)
         # schedule the next digit at an exact time (no drift)
         next_time = self.t_start + (self.i + 1) * INTERVAL_SECONDS
         self.job = self.after(max(1, int((next_time - time.perf_counter()) * 1000)), self.tick)
@@ -325,11 +451,20 @@ class PasatPage(tk.Frame):
                             "last_key_ms": rt_last})            # last keystroke
         if self.practice:
             if self.answer is None:
-                self.status.config(text=f"missed (it was {correct_sum})", fg=BAD)
+                self.status._pasat_foreground_key = "bad"
+                self.status.config(
+                    text=f"missed (it was {correct_sum})",
+                    fg=self.theme_colors["bad"],
+                )
             elif is_correct:
-                self.status.config(text="correct ✓", fg=GOOD)
+                self.status._pasat_foreground_key = "good"
+                self.status.config(text="correct ✓", fg=self.theme_colors["good"])
             else:
-                self.status.config(text=f"not quite (it was {correct_sum})", fg=BAD)
+                self.status._pasat_foreground_key = "bad"
+                self.status.config(
+                    text=f"not quite (it was {correct_sum})",
+                    fg=self.theme_colors["bad"],
+                )
 
     # ---- screen 4: results ----
     def finish(self):
@@ -360,27 +495,7 @@ class PasatPage(tk.Frame):
                 "pasat_mean_rt_ms": mean_rt,
             }
             if self.controller is None:
-                run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
-                common = {"run_id": run_id, **self.info}
-                append_csv(
-                    self.results_dir / "pasat_trials.csv",
-                    [{**common, **x, "interval_s": INTERVAL_SECONDS} for x in t],
-                )
-                append_csv(
-                    self.results_dir / "pasat_summary.csv",
-                    [{
-                        **common,
-                        "timestamp": datetime.now().isoformat(timespec="seconds"),
-                        **{
-                            key.removeprefix("pasat_"): value
-                            for key, value in summary.items()
-                        },
-                    }],
-                )
-                saved = (
-                    f"Saved to {self.results_dir / 'pasat_summary.csv'} "
-                    "and pasat_trials.csv"
-                )
+                saved = "Standalone PASAT results are not saved."
             else:
                 finished_at = datetime.now().astimezone()
                 if self.game_started_at is None:
@@ -397,10 +512,12 @@ class PasatPage(tk.Frame):
         label(self.main, f"{percent}%", 80, GOOD if percent >= 50 else TEXT, True).pack()
         label(self.main, "correct", 13, MUTED).pack(pady=(0, 20))
         stats = tk.Frame(self.main, bg=BG)
+        stats._pasat_background_key = "background"
         stats.pack()
         for name, value in [("Correct", n_ok), ("Wrong", n_wrong), ("Missed", n_missed),
                             ("Avg. time (ms)", mean_rt if mean_rt != "" else "-")]:
             c = tk.Frame(stats, bg=CARD, padx=24, pady=16)
+            c._pasat_background_key = "surface"
             c.pack(side="left", padx=8)
             label(c, str(value), 26, TEXT, True).pack()
             label(c, name, 11, MUTED).pack()
@@ -416,6 +533,7 @@ class PasatPage(tk.Frame):
         else:
             button(row, "New participant / run", self.show_setup, primary=False).pack(side="left", padx=8)
             button(row, "Quit", self.winfo_toplevel().destroy).pack(side="left", padx=8)
+        self.apply_theme()
 
 
 if __name__ == "__main__":

@@ -87,14 +87,11 @@ class App(tk.Tk):
         self.post_test_answers = {}
 
         # Scores
-        #self.digit_forward_score = 0
-        #self.digit_backward_score = 0
         self.d2_results = {}
-        self.QA_done = 0
+        self.QA_done = 0  # Counts completed comprehension questions, including timeouts.
         self.game_timestamps = {}
         self.pasat_results = {}
-        self.all_sequence_answers = {} # this is can be used for Pasat test, but not work yet
-        self.reading_QA_results = []
+        self.reading_QA_results = []  # Stores each reading question, selected answer, and whether it was correct.
         self.reading_material: Optional[ReadingMaterial] = None
         self.reading_sections_read = 0
 
@@ -111,6 +108,7 @@ class App(tk.Tk):
         container = tk.Frame(self, bg=BG_COLOR)
         container.pack(fill='both', expand=True)
 
+        # clicking it switches between dark and light mode.
         self.theme_toggle = tk.Button(
             self,
             command=self.toggle_theme,
@@ -137,12 +135,6 @@ class App(tk.Tk):
         ):
             if F is AttentionPracticeApp:
                 page = F(container, self, rounds=3)
-            elif F is PasatPage:
-                page = F(
-                    container,
-                    self,
-                    results_dir=self.frames["ResultsPage"].dataframe_folder_path,
-                )
             else:
                 page = F(container, self)
             self.frames[F.__name__] = page
@@ -290,6 +282,7 @@ class App(tk.Tk):
         )
 
     def _theme_widget(self, widget, colors):
+        """Apply the theme colors to a widget and its child widgets."""
         if isinstance(widget, PasatPage):
             return
         role = getattr(widget, "_theme_role", None)
@@ -377,6 +370,9 @@ class App(tk.Tk):
         intro_page = self.frames.get("IntroPage")
         if intro_page is not None:
             intro_page.apply_theme()
+        pasat_page = self.frames.get("PasatPage")
+        if pasat_page is not None:
+            pasat_page.apply_theme(colors)
 
     def add_game_timestamp(self, time_value):
         """Record a significant interval for the active session stage."""
@@ -397,7 +393,6 @@ class App(tk.Tk):
         )
         self.reading_material = load_reading_material(
             assignment.language,
-            data_directory=self.frames["ResultsPage"].dataframe_folder_path,
         )
         self.reading_sections_read = 0
         self.participant_name.set(assignment.participant_name)
