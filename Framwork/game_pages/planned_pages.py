@@ -17,7 +17,7 @@ FG_COLOR = "#e2e8f0"
 BUTTON_BG = "#38bdf8"
 BUTTON_FG = "#06202e"
 BUTTON_ACTIVE_BG = "#7dd3fc"
-FONT = ("Helvetica", 14)
+FONT = ("Helvetica", 20)
 HEADER_FONT = ("Helvetica", 24, "bold")
 
 
@@ -56,7 +56,7 @@ class StudySessionPage(tk.Frame):
         self.finish_session_button = tk.Button(
             navigation,
             text="Finish study session",
-            command=self.finish_session,
+            command=self._finish_session,
             bg=BUTTON_BG,
             fg=BUTTON_FG,
             activebackground=BUTTON_ACTIVE_BG,
@@ -137,6 +137,7 @@ class StudySessionPage(tk.Frame):
             "reading_content",
             justify="right" if is_right_to_left else "left",
         )
+        # Replace the displayed section, lock the text, and scroll back to the top.
         self.reading_text.configure(state="normal")
         self.reading_text.delete("1.0", "end")
         self.reading_text.insert("1.0", section_text, "reading_content")
@@ -174,12 +175,8 @@ class StudySessionPage(tk.Frame):
             return
         self.timer_id = self.after(1000, self._update_timer)
 
-    def finish_session(self):
-        """Handle manual early completion; remove with the button for fixed-length sessions."""
-        self._finish_session()
-
     def _finish_session(self):
-        """Complete the session and clean up; also called when the 25-minute timer expires."""
+        """Complete the session and clean up after a button press or timer expiry."""
         if not self.active:
             return
         self.active = False

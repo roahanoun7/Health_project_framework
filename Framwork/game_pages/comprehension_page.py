@@ -2,6 +2,8 @@
 # This project is licensed under GNU GENERAL PUBLIC LICENSE
 # See LICENSE.txt
 
+"""Run the timed comprehension quiz and record participant answers."""
+
 from datetime import datetime
 from math import ceil
 import time
@@ -23,13 +25,14 @@ SURFACE_COLOR = "#1e293b"
 BUTTON_BG = "#38bdf8"
 BUTTON_FG = "#06202e"
 BUTTON_ACTIVE_BG = "#7dd3fc"
-QUESTION_TIME_LIMIT_SECONDS = 10
+QUESTION_TIME_LIMIT_SECONDS = 20
 
 
 class ReadingPage(tk.Frame):
-    """Present comprehension questions for sections read during study."""
+    """Display comprehension questions and completion status for a reading session."""
 
     def __init__(self, parent, controller):
+        """Initialize the comprehension page and its question/completion views."""
         super().__init__(parent, bg=BG_COLOR)
         self.controller = controller
         self.material = None
@@ -66,7 +69,8 @@ class ReadingPage(tk.Frame):
         self.stage_container.pack(fill="both", expand=True, padx=36, pady=(0, 28))
 
         self.question_view = tk.Frame(self.stage_container, bg=BG_COLOR)
-        self.completion_view = tk.Frame(self.stage_container, bg=BG_COLOR)
+        self.completion_view = tk.Frame(self.stage_container, bg=BG_COLOR) # i think we will delete it later
+        # Stack both views in one space so tkraise() can switch between them.
         for view in (self.question_view, self.completion_view):
             view.place(relx=0, rely=0, relwidth=1, relheight=1)
 
@@ -74,6 +78,7 @@ class ReadingPage(tk.Frame):
         self._build_completion_view()
 
     def _build_question_view(self):
+        """Create the question, answer choices, timer, and submit button."""
         self.question_progress = tk.Label(
             self.question_view,
             text="",
@@ -136,6 +141,7 @@ class ReadingPage(tk.Frame):
         self.submit_answer_button.pack(pady=(14, 0))
 
     def _build_completion_view(self):
+        """Create the completion message and continue button."""
         card = tk.Frame(
             self.completion_view,
             bg=SURFACE_COLOR,
@@ -204,6 +210,7 @@ class ReadingPage(tk.Frame):
         self._show_question()
 
     def _create_option_buttons(self):
+        """Create answer choices using the current material's language direction."""
         if self.material is None:
             raise RuntimeError("Reading material has not been loaded.")
         for button in self.option_buttons:
@@ -233,12 +240,14 @@ class ReadingPage(tk.Frame):
             self.option_buttons.append(button)
 
     def _show_question(self):
+        """Display the current question and start its countdown timer."""
         if self.material is None:
             raise RuntimeError("Reading material has not been loaded.")
         self._cancel_question_timer()
         question = self.questions[self.question_index]
         is_right_to_left = self.material.language_code in ("ar", "fa")
 
+        # Show the current question number and total. exp Q 2 / 5 
         self.question_progress.config(
             text=f"Question {self.question_index + 1} of {len(self.questions)}"
         )
@@ -265,17 +274,21 @@ class ReadingPage(tk.Frame):
         self._update_question_timer()
 
     def _cancel_question_timer(self):
+        """Cancel any scheduled timer update and clear the question deadline."""
         if self.question_timer_id is not None:
             self.after_cancel(self.question_timer_id)
             self.question_timer_id = None
         self.question_deadline = None
 
     def _update_question_timer(self):
+        """Refresh the countdown or record a timeout when time runs out."""
         self.question_timer_id = None
         if self.question_deadline is None or self.test_finished:
             return
-
+        
+        # ceil(...) rounds up to a whole second for display. ----- max(0, ...) ensures the countdown never shows a negative number.
         remaining = max(0, ceil(self.question_deadline - time.monotonic()))
+        
         self.question_timer_label.config(
             text=f"Time remaining: {remaining} seconds"
         )
@@ -285,10 +298,12 @@ class ReadingPage(tk.Frame):
         self.question_timer_id = self.after(1000, self._update_question_timer)
 
     def _answer_selected(self):
+        """Enable submission after the participant selects an answer."""
         self.question_status.config(text="")
         self.submit_answer_button.config(state="normal")
 
     def submit_answer(self):
+        """Validate the selected answer and record it if time remains."""
         if self.material is None or self.question_shown_at is None:
             raise RuntimeError("No comprehension question is currently active.")
         if (
@@ -305,6 +320,7 @@ class ReadingPage(tk.Frame):
         self._record_answer(int(selected_option) - 1)
 
     def _record_answer(self, selected_index):
+        """Save the answer and advance to the next question or completion view."""
         if self.material is None or self.question_shown_at is None:
             raise RuntimeError("No comprehension question is currently active.")
         self._cancel_question_timer()
@@ -340,6 +356,7 @@ class ReadingPage(tk.Frame):
             self._finish_questions()
 
     def _finish_questions(self):
+        """Record test completion and show the final summary."""
         if self.test_finished or self.started_at is None:
             return
         self._cancel_question_timer()

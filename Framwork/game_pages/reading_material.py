@@ -33,7 +33,7 @@ LANGUAGE_CODES = {
     "dutch": "nl",
 }
 
-# Recognize section headings in each supported language.
+# Recognize section headings in each supported language. used for divide the reading passage into sections in _split_sections.
 SECTION_HEADER_PATTERNS = {
     "ar": re.compile(r"(?m)^[ \t]*القسم\s+\d+\s*[:：]"),
     "bn-BD": re.compile(r"(?m)^[ \t]*অধ্যায়\s+\d+\s*[:：]"),
@@ -83,6 +83,7 @@ def _language_code(language: str) -> str:
 
 def _split_sections(content: str, language_code: str) -> tuple[str, ...]:
     """Split passage content by localized headings and reject malformed sections."""
+    # Find each heading and its position so the passage can be split there.
     matches = list(SECTION_HEADER_PATTERNS[language_code].finditer(content))
     if not matches or content[:matches[0].start()].strip():
         raise ValueError(
@@ -92,7 +93,7 @@ def _split_sections(content: str, language_code: str) -> tuple[str, ...]:
 
     section_texts = []
     for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(content)
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(content) # posion of the next section
         section = content[match.start():end].strip()
         if not section:
             raise ValueError(
@@ -102,11 +103,7 @@ def _split_sections(content: str, language_code: str) -> tuple[str, ...]:
     return tuple(section_texts)
 
 
-def load_reading_material(
-    language: str,
-    topic_id: str = DEFAULT_TOPIC_ID,
-    data_directory: Union[Path, str] = DEFAULT_DATA_DIRECTORY,
-) -> ReadingMaterial:
+def load_reading_material(language: str, topic_id: str = DEFAULT_TOPIC_ID, data_directory: Union[Path, str] = DEFAULT_DATA_DIRECTORY,) -> ReadingMaterial:
     """Load a topic's reading sections and questions for the participant language."""
     # Validate the topic before using it to construct a data-file path.
     if not re.fullmatch(r"[A-Za-z0-9_-]+", topic_id):
@@ -115,6 +112,7 @@ def load_reading_material(
     language_code = _language_code(language)
     path = Path(data_directory) / topic_id / f"{topic_id}_{language_code}.json"
     raw_material = json.loads(path.read_text(encoding="utf-8"))
+
     # Validate the file's metadata and reading passage before parsing questions.
     if not isinstance(raw_material, dict):
         raise ValueError(f"{path} must contain a JSON object.")
@@ -127,6 +125,7 @@ def load_reading_material(
     reading = raw_material.get("reading")
     if not isinstance(reading, dict):
         raise ValueError(f"{path} must contain a 'reading' object.")
+    
     title = reading.get("title")
     content = reading.get("content")
     if not isinstance(title, str) or not title.strip():
@@ -138,6 +137,7 @@ def load_reading_material(
     raw_questions = raw_material.get("questions")
     if not isinstance(raw_questions, list):
         raise ValueError(f"{path} must contain a 'questions' list.")
+    
     expected_question_count = len(sections) * QUESTIONS_PER_SECTION
     if len(raw_questions) != expected_question_count:
         raise ValueError(
@@ -150,6 +150,7 @@ def load_reading_material(
     for index, raw_question in enumerate(raw_questions):
         if not isinstance(raw_question, dict):
             raise ValueError(f"Question {index + 1} in {path} must be a JSON object.")
+        
         question_id = raw_question.get("id")
         question_text = raw_question.get("question")
         options = raw_question.get("options")
@@ -178,7 +179,7 @@ def load_reading_material(
         questions.append(
             ReadingQuestion(
                 question_id=question_id,
-                # The question list stores a fixed number of questions per section.
+                # Find which section this question belongs to.
                 section_number=index // QUESTIONS_PER_SECTION + 1,
                 question=question_text,
                 options=tuple(options),
@@ -195,10 +196,7 @@ def load_reading_material(
     )
 
 
-def questions_for_sections(
-    material: ReadingMaterial,
-    sections_read: int,
-) -> tuple[ReadingQuestion, ...]:
+def questions_for_sections( material: ReadingMaterial, sections_read: int,) -> tuple[ReadingQuestion, ...]:
     """Return the first question for each section the participant read."""
     if (
         not isinstance(sections_read, int)
@@ -209,4 +207,5 @@ def questions_for_sections(
             f"sections_read must be between 1 and {len(material.sections)}."
         )
     question_count = sections_read * QUESTIONS_TO_PRESENT_PER_SECTION
+    # Pick one question per section the participant read.
     return material.questions[::QUESTIONS_PER_SECTION][:question_count]

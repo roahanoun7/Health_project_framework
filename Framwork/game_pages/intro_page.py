@@ -30,7 +30,7 @@ class IntroPage(tk.Frame):
             fg=FG_COLOR,
         )
         title._theme_role = "title"
-        title.pack(pady=(24, 4))
+        title.pack(pady=(24, 4)) # vertical padding -- 24 above the title and 4 below it
         tk.Label(
             self,
             text="Please answer the following questions before starting the session.",
@@ -92,7 +92,7 @@ class IntroPage(tk.Frame):
             10,
             'How much screen time have you had today?',
             self.screen_time_var,
-            values=tuple(str(hours) for hours in range(1, 6)),
+            values=tuple(str(hours) for hours in range(0, 6)),
         )
 
         self.room_light_var = tk.StringVar()
@@ -119,22 +119,16 @@ class IntroPage(tk.Frame):
             ('Yes', 'No')
         )
 
-        self.start_button = tk.Canvas(
+        self.start_button = tk.Button(
             self,
-            width=260,
-            height=64,
-            bg=BG_COLOR,
-            highlightthickness=0,
+            text='Start Session',
+            command=self.on_start,
+            width=20,
+            height=2,
             takefocus=True,
             cursor='hand2',
         )
         self.start_button.pack(pady=14)
-        self.start_button.bind('<Button-1>', self._start_from_button)
-        self.start_button.bind('<Enter>', self._start_button_enter)
-        self.start_button.bind('<Leave>', self._start_button_leave)
-        self.start_button.bind('<Return>', self._start_from_button)
-        self.start_button.bind('<space>', self._start_from_button)
-        self._start_button_hovered = False
         self.apply_theme()
 
     @staticmethod
@@ -143,7 +137,7 @@ class IntroPage(tk.Frame):
         question = IntroPage._question_row(form, row)
         tk.Label(question, text=label, font=FONT, bg=BG_COLOR, fg=FG_COLOR).grid(
             row=0, column=0, sticky='w', padx=(0, 12), pady=2
-        )
+        ) # Use an entry instead of a text widget because this field is for short answers.
         ttk.Entry(question, textvariable=variable, font=FONT, width=width).grid(
             row=0, column=1, sticky='w', pady=2
         )
@@ -192,6 +186,7 @@ class IntroPage(tk.Frame):
         """Create and position a row for one questionnaire question."""
         question = tk.Frame(form, bg=BG_COLOR)
         question.grid(row=row, column=0, columnspan=2, sticky='ew')
+        # Let the answer column expand to fill the available space.
         question.columnconfigure(1, weight=1)
         return question
 
@@ -203,44 +198,19 @@ class IntroPage(tk.Frame):
         separator.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(3, 0))
 
     def apply_theme(self):
-        """Redraw the start button using the active theme colors."""
-        colors = self.controller.get_theme_colors()
-        self.start_button.configure(bg=colors["background"])
-        self.start_button.delete("all")
-        self.start_button.create_polygon(
-            18, 3, 242, 3, 257, 18, 257, 46, 242, 61, 18, 61, 3, 46, 3, 18,
-            smooth=True,
-            splinesteps=24,
-            fill=colors["hover"] if self._start_button_hovered else colors["button"],
-            outline=colors["hover"] if self._start_button_hovered else colors["border"],
-            width=3,
-        )
-        self.start_button.create_text(
-            130,
-            32,
-            text='Start Session',
+        """Apply the active theme colors to the start button."""
+        colors = self.controller.get_theme_colors() # you can find them in the main_app 
+        self.start_button.configure(
+            bg=colors["button"],
+            fg=colors["button_foreground"],
+            activebackground=colors["hover"],
+            activeforeground=colors["hover_foreground"],
+            highlightbackground=colors["border"],
+            highlightthickness=1,
+            relief='raised',
             font=('Helvetica', 14, 'bold'),
-            fill=(
-                colors["hover_foreground"]
-                if self._start_button_hovered
-                else colors["button_foreground"]
-            ),
         )
 
-    def _start_button_enter(self, _event):
-        """Show the start button's hover appearance."""
-        self._start_button_hovered = True
-        self.apply_theme()
-
-    def _start_button_leave(self, _event):
-        """Restore the start button's normal appearance."""
-        self._start_button_hovered = False
-        self.apply_theme()
-
-    def _start_from_button(self, _event):
-        """Handle mouse or keyboard activation of the start button."""
-        self.on_start()
-        return 'break'
 
     def on_start(self):
         """Validate the questionnaire and start the first game."""

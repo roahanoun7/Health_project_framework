@@ -13,11 +13,17 @@ from Games.D2 import AttentionPracticeApp
 from Games.PASAT_Breakpoint.pasat import PasatPage
 from game_pages.planned_pages import ActivityBreakPage, PendingStagePage, StudySessionPage
 from game_pages.post_test_page import PostTestPage
-from game_pages.reading_material import ReadingMaterial, load_reading_material
-from game_pages.reading_page import ReadingPage
+from game_pages.reading_material import (
+    ReadingMaterial,
+    load_reading_material,
+)
+from game_pages.comprehension_page import ReadingPage
 from game_pages.results_page import ResultsPage
 from game_pages.session_flow import build_session_flow, pasat_metadata_for_stage
-from game_pages.session_schedule import load_session_assignment_from_config
+from game_pages.session_schedule import (
+    load_session_assignment_from_config,
+    reading_topic_for_session,
+)
 
 FONT = ("Helvetica", 14)
 HEADER_FONT = ("Helvetica", 24, "bold")
@@ -68,6 +74,7 @@ class App(tk.Tk):
         self.title('Mental Performance Test')
         self.configure(bg=BG_COLOR)
         self.theme_mode = "dark"
+        # Configure ttk widgets with a consistent base theme.
         self._ttk_style = ttk.Style(self)
         self._ttk_style.theme_use("clam")
         self.geometry('1024x768')
@@ -158,7 +165,8 @@ class App(tk.Tk):
         """shows next frame"""
         frame = self.frames[name]
         frame.tkraise()
-        self.after_idle(self.apply_theme)
+        # Apply the theme after Tkinter becomes idle, ensuring the newly shown frame and widgets are included.
+        self.after_idle(self.apply_theme) 
 
     def toggle_theme(self):
         """Switch the colors used across the application."""
@@ -166,6 +174,7 @@ class App(tk.Tk):
         self.apply_theme()
 
     def _apply_ttk_theme(self, colors):
+        """Configure ttk widget styles using the supplied theme colors."""
         style = self._ttk_style
         style.configure(
             ".",
@@ -367,6 +376,7 @@ class App(tk.Tk):
             text=f"Switch to {'light' if self.theme_mode == 'dark' else 'dark'} mode"
         )
         self._theme_widget(self, colors)
+        # Delegate page-specific styling to frames with custom apply_theme implementations.
         intro_page = self.frames.get("IntroPage")
         if intro_page is not None:
             intro_page.apply_theme()
@@ -391,8 +401,10 @@ class App(tk.Tk):
         assignment = load_session_assignment_from_config(
             participant_name, session_number
         )
+        topic_id = reading_topic_for_session(assignment.session)
         self.reading_material = load_reading_material(
             assignment.language,
+            topic_id,
         )
         self.reading_sections_read = 0
         self.participant_name.set(assignment.participant_name)
@@ -412,6 +424,7 @@ class App(tk.Tk):
         self.start_next_stage()
 
     def start_next_stage(self):
+        # Move to the next stage in the session flow and open/start its page.
         self.current_stage_index += 1
         if self.current_stage_index >= len(self.flow):
             raise RuntimeError("The session flow ended without a results stage.")
@@ -476,6 +489,7 @@ class App(tk.Tk):
 
     def game_finished(self):
         """Advance after the active timed or interactive stage."""
+         # Validate that a stage is active, then advance to the next session stage.
         if self.current_stage is None or self.current_stage == "results":
             raise RuntimeError("Cannot advance because no session stage is active.")
         self.start_next_stage()

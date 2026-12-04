@@ -100,7 +100,7 @@ class ResultsPage(tk.Frame):
             **post_test_answers,
             **d2_results,
             'QA_done': QA_score,
-            'QA_score': np.nan
+            'QA_score': np.nan # not developed yet 
         }
         for stage, result in pasat_results.items():
             main_data.update({
@@ -146,8 +146,11 @@ class ResultsPage(tk.Frame):
 
         # ======== add start-end timestamps to main df ========
         for index in games_times_df.index.unique():
+            # .loc uses the participant_name/date_time index labels to select this session's rows.
             participant_times = games_times_df.loc[index]
+            # Get each game separately so its first start and final end time can be added to the main dataframe.
             for game_type in participant_times["game_type"].unique():
+                # Select rows for this game using their boolean mask; .loc selects rows by the game_type column labels.
                 stage_times = participant_times.loc[
                     participant_times["game_type"] == game_type
                 ]

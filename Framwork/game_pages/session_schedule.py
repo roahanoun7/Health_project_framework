@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 
 import yaml
 from openpyxl import load_workbook
@@ -22,6 +23,46 @@ class SessionAssignment:
     session: int
     activity: str
     activity_label: str
+
+
+def reading_topic_for_session(
+    session_number: int,
+    config_path: Path = CONFIG_PATH,
+) -> str:
+    """Return the reading topic configured for a session in config.yaml."""
+    if (
+        not isinstance(session_number, int)
+        or isinstance(session_number, bool)
+        or session_number not in range(1, 25)
+    ):
+        raise ValueError("Session number must be an integer from 1 to 24.")
+
+    with config_path.open(encoding="utf-8") as config_file:
+        config = yaml.safe_load(config_file)
+
+    if not isinstance(config, dict):
+        raise ValueError(f"{config_path} must contain a YAML mapping.")
+
+    topic_mapping = config.get("reading_topics_by_session")
+    if not isinstance(topic_mapping, dict):
+        raise ValueError(
+            f"{config_path} must define a 'reading_topics_by_session' mapping."
+        )
+
+    topic_id = topic_mapping.get(session_number)
+    if topic_id is None:
+        raise ValueError(
+            f"No reading topic is configured for session {session_number}. "
+            "Add it to 'reading_topics_by_session' in config.yaml."
+        )
+    if not isinstance(topic_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9_-]+", topic_id
+    ):
+        raise ValueError(
+            f"Invalid reading topic ID for session {session_number}: {topic_id!r}."
+        )
+
+    return topic_id
 
 
 def _resolve_path(config_path: Path, value: str) -> Path:

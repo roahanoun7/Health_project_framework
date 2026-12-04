@@ -22,6 +22,7 @@ class BetweenGamesPage(tk.Frame):
         super().__init__(parent, bg=BG_COLOR)
         self.controller = controller
         self.message_var = tk.StringVar()
+        # Use a separate container to keep the message organized and allow better control over its layout, spacing, and styling.
         message_card = tk.Frame(self, bg=BG_COLOR, padx=32, pady=24)
         message_card._theme_role = "card"
         message_card.pack(pady=40)
@@ -31,8 +32,8 @@ class BetweenGamesPage(tk.Frame):
             font=HEADER_FONT,
             bg=BG_COLOR,
             fg=FG_COLOR,
-            wraplength=760,
-            justify="center",
+            wraplength=760, # this is to wrap the msg if its too long 
+            justify="center", # To make sure the msg in the center 
         )
         message._theme_role = "title"
         message.pack()

@@ -19,6 +19,7 @@ class PostTestPage(tk.Frame):
     """Post-test questionnaire shown after all games are completed."""
 
     def __init__(self, parent, controller):
+        """Build the post-test survey and its interruption follow-up fields."""
         super().__init__(parent, bg=BG_COLOR)
         self.controller = controller
 
@@ -60,6 +61,7 @@ class PostTestPage(tk.Frame):
             bg=BG_COLOR,
             fg=FG_COLOR,
         ).grid(row=0, column=0, sticky='w', padx=(0, 12), pady=8)
+
         self.interruption_count_dropdown = ttk.Combobox(
             self.interruption_fields,
             textvariable=self.interruption_count_var,
@@ -69,6 +71,7 @@ class PostTestPage(tk.Frame):
             width=29,
         )
         self.interruption_count_dropdown.grid(row=0, column=1, sticky='w', pady=8)
+        
         self._add_entry(
             self.interruption_fields,
             1,
@@ -89,6 +92,7 @@ class PostTestPage(tk.Frame):
 
     @staticmethod
     def _add_entry(form, row, label, variable, width=32):
+        """Add a labeled text-entry field to the specified form row."""
         tk.Label(form, text=label, font=FONT, bg=BG_COLOR, fg=FG_COLOR).grid(
             row=row, column=0, sticky='w', padx=(0, 12), pady=8
         )
@@ -98,6 +102,7 @@ class PostTestPage(tk.Frame):
 
     @staticmethod
     def _add_choice(form, row, label, variable, choices, command=None):
+        """Add a labeled group of radio-button choices to the form."""
         tk.Label(form, text=label, font=FONT, bg=BG_COLOR, fg=FG_COLOR).grid(
             row=row, column=0, sticky='w', padx=(0, 12), pady=8
         )
@@ -116,6 +121,7 @@ class PostTestPage(tk.Frame):
             ).pack(side='left')
 
     def _update_interruption_fields(self):
+        """Show or hide follow-up fields based on the interruption answer."""
         if self.interruption_var.get() == 'Yes':
             if self.interruption_count_var.get() == '0':
                 self.interruption_count_var.set('')
@@ -128,6 +134,7 @@ class PostTestPage(tk.Frame):
             self.interruption_fields.grid_remove()
 
     def submit(self):
+        """Validate and save the survey answers, then finish the session."""
         if self.interruption_var.get() == 'Yes':
             count_text = self.interruption_count_var.get().strip()
             details = self.interruption_details_var.get().strip()

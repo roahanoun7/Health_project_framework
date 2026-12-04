@@ -17,6 +17,12 @@ Example structure of the `config.yaml` file:
 data_folder_path: 'path/to/folder/for/saving/experiment/data'
 break_schedule_path: 'data/break_schedule.xlsx'
 participants_path: 'participants.local.yaml'
+
+reading_topics_by_session:
+  1: technology
+  2: agriculture
+  3: animal_behaviour
+  # Add sessions 21-24 when their topic folders are available.
 ```
 
 The session schedule is stored at `data/break_schedule.xlsx`. Keep participant
@@ -32,9 +38,11 @@ participants:
 
 The app asks for the roster name and a session number from 1 to 24, then looks
 up that participant's scheduled condition. The app loads the participant's
-language JSON from the topic subfolder under
-`data/OmicsResearch_12_Topics_Without_Sections` (currently the `technology`
-topic). The `data_folder_path` setting is used for saving experiment results.
+language JSON from the topic assigned to that session in
+`reading_topics_by_session`. The topic files are stored under
+`data/OmicsResearch_12_Topics_Without_Sections`. Sessions 1-20 are mapped in
+the supplied `config.yaml`; sessions 21-24 must be added once their topic data
+is available. The `data_folder_path` setting is used for saving experiment results.
 Participants read one section at a time during each study session; progress
 carries over, so the second study session starts at the next unread section.
 At the comprehension stage, the app presents one question per section read.

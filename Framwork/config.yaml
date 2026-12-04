@@ -1,3 +1,25 @@
 data_folder_path: 'data/results_files'
 break_schedule_path: 'data/break_schedule.xlsx'
 participants_path: 'participants.local.yaml'
+
+reading_topics_by_session:
+  1: technology
+  2: agriculture
+  3: animal_behaviour
+  4: archaeology
+  5: climate_change
+  6: cultural_heritage
+  7: economics
+  8: education
+  9: health_medicine
+  10: history
+  11: language
+  12: media_and_communication
+  13: Ocean_and_Marine_Life
+  14: Philosophy
+  15: Psychology
+  16: Renewable_Energy
+  17: Sociology
+  18: Sport_and_Exercise
+  19: Transport_Systems
+  20: Urban_Development
