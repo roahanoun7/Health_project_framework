@@ -4,7 +4,10 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
-from typing import Union
+from typing import Callable, Optional, Union
+
+import arabic_reshaper
+from bidi.algorithm import get_display
 
 
 DEFAULT_TOPIC_ID = "technology"
@@ -79,6 +82,56 @@ def _language_code(language: str) -> str:
             f"Unsupported participant language {language!r}. "
             f"Supported languages are: {supported_languages}."
         ) from error
+
+
+def format_text_for_display(
+    text: str,
+    language_code: str,
+    max_width: Optional[int] = None,
+    measure: Optional[Callable[[str], int]] = None,
+) -> str:
+    """Shape and reorder RTL text for Tk; optionally wrap before reordering.
+
+    Widget alignment only positions text. Wrapping RTL text before reordering
+    keeps each visual line in the correct reading order.
+    """
+    if language_code not in ("ar", "fa"):
+        return text
+    # Use neutral punctuation in the display copy to protect the RTL run.
+    text = text.replace("؛", ";")
+    if max_width is None or measure is None:
+        return get_display(arabic_reshaper.reshape(text), base_dir="R")
+
+    display_lines = []
+    for paragraph in text.split("\n"):
+        words = paragraph.split()
+        if not words:
+            display_lines.append("")
+            continue
+
+        logical_line = []
+        for word in words:
+            candidate = " ".join((*logical_line, word))
+            if (
+                logical_line
+                and measure(arabic_reshaper.reshape(candidate)) > max_width
+            ):
+                display_lines.append(
+                    get_display(
+                        arabic_reshaper.reshape(" ".join(logical_line)),
+                        base_dir="R",
+                    )
+                )
+                logical_line = [word]
+            else:
+                logical_line.append(word)
+        display_lines.append(
+            get_display(
+                arabic_reshaper.reshape(" ".join(logical_line)),
+                base_dir="R",
+            )
+        )
+    return "\n".join(display_lines)
 
 
 def _split_sections(content: str, language_code: str) -> tuple[str, ...]:

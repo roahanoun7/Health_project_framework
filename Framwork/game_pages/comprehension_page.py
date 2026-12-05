@@ -13,6 +13,7 @@ from game_pages.reading_material import (
     QUESTIONS_PER_SECTION,
     ReadingMaterial,
     ReadingQuestion,
+    format_text_for_display,
     questions_for_sections,
 )
 
@@ -205,7 +206,9 @@ class ReadingPage(tk.Frame):
         self.test_finished = False
         self.controller.reading_QA_results = []
         self.controller.QA_done = 0
-        self.topic_label.config(text=material.title)
+        self.topic_label.config(
+            text=format_text_for_display(material.title, material.language_code)
+        )
         self._create_option_buttons()
         self._show_question()
 
@@ -260,7 +263,10 @@ class ReadingPage(tk.Frame):
         for option_index, button in enumerate(self.option_buttons):
             if option_index < len(question.options):
                 button.config(
-                    text=question.options[option_index],
+                    text=format_text_for_display(
+                        question.options[option_index],
+                        self.material.language_code,
+                    ),
                     value=str(option_index + 1),
                 )
                 button.pack(fill="x", pady=5)

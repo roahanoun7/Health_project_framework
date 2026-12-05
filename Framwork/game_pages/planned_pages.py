@@ -4,9 +4,10 @@ import time
 import tkinter as tk
 from datetime import datetime
 from math import ceil
+from tkinter import font as tkfont
 from tkinter import ttk
 
-from game_pages.reading_material import ReadingMaterial
+from game_pages.reading_material import ReadingMaterial, format_text_for_display
 
 
 STUDY_DURATION_SECONDS = 25 * 60
@@ -27,6 +28,9 @@ class StudySessionPage(tk.Frame):
         self.controller = controller
         self.material = None
         self.section_index = 0
+        self.section_text = ""
+        self.rendered_width = None
+        self.reading_font = tkfont.Font(self, font=FONT)
         self.title_label = tk.Label(
             self, text="", font=HEADER_FONT, bg=BG_COLOR, fg=FG_COLOR
         )
@@ -91,6 +95,7 @@ class StudySessionPage(tk.Frame):
         self.reading_scrollbar.grid(row=0, column=1, sticky="ns")
         self.reading_text.configure(yscrollcommand=self.reading_scrollbar.set)
         self.reading_text.tag_configure("reading_content", justify="left")
+        self.reading_text.bind("<Configure>", self._reading_text_resized)
         self.active = False
         self.timer_id = None
 
@@ -137,12 +142,47 @@ class StudySessionPage(tk.Frame):
             "reading_content",
             justify="right" if is_right_to_left else "left",
         )
+        self.section_text = section_text
+        self.rendered_width = None
+        self.reading_text.configure(
+            wrap="none" if is_right_to_left else "word",
+            spacing1=0 if is_right_to_left else 4,
+            spacing3=0 if is_right_to_left else 8,
+        )
+        if is_right_to_left:
+            self.after_idle(lambda: self._render_section(reset_scroll=True))
+        else:
+            self._render_section(reset_scroll=True)
+
+    def _reading_text_resized(self, event):
+        if self.material is not None and self.material.language_code in ("ar", "fa"):
+            self._render_section()
+
+    def _render_section(self, reset_scroll=False):
+        if self.material is None:
+            return
+        is_right_to_left = self.material.language_code in ("ar", "fa")
+        if is_right_to_left:
+            available_width = max(1, self.reading_text.winfo_width() - 38)
+            if available_width == self.rendered_width and not reset_scroll:
+                return
+            section_text = format_text_for_display(
+                self.section_text,
+                self.material.language_code,
+                max_width=available_width,
+                measure=self.reading_font.measure,
+            )
+            self.rendered_width = available_width
+        else:
+            section_text = self.section_text
+
+        scroll_position = 0 if reset_scroll else self.reading_text.yview()[0]
         # Replace the displayed section, lock the text, and scroll back to the top.
         self.reading_text.configure(state="normal")
         self.reading_text.delete("1.0", "end")
         self.reading_text.insert("1.0", section_text, "reading_content")
         self.reading_text.configure(state="disabled")
-        self.reading_text.yview_moveto(0)
+        self.reading_text.yview_moveto(scroll_position)
 
     def _mark_current_section_read(self):
         if (
