@@ -1,5 +1,5 @@
 """Load localized reading passages and their matching comprehension questions."""
-
+import sys
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -95,7 +95,7 @@ def format_text_for_display(
     Widget alignment only positions text. Wrapping RTL text before reordering
     keeps each visual line in the correct reading order.
     """
-    if language_code not in ("ar", "fa"):
+    if language_code not in ("ar", "fa")or sys.platform == "darwin":
         return text
     # Use neutral punctuation in the display copy to protect the RTL run.
     text = text.replace("؛", ";")

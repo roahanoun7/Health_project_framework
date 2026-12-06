@@ -1,5 +1,5 @@
 """Timed study sessions with reading material and explicit test placeholders."""
-
+import sys
 import time
 import tkinter as tk
 from datetime import datetime
@@ -145,7 +145,7 @@ class StudySessionPage(tk.Frame):
         self.section_text = section_text
         self.rendered_width = None
         self.reading_text.configure(
-            wrap="none" if is_right_to_left else "word",
+            wrap="none" if is_right_to_left and sys.platform != "darwin" else "word",
             spacing1=0 if is_right_to_left else 4,
             spacing3=0 if is_right_to_left else 8,
         )
