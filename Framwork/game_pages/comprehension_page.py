@@ -26,7 +26,14 @@ SURFACE_COLOR = "#1e293b"
 BUTTON_BG = "#38bdf8"
 BUTTON_FG = "#06202e"
 BUTTON_ACTIVE_BG = "#7dd3fc"
-QUESTION_TIME_LIMIT_SECONDS = 20
+QUESTION_TIME_LIMIT_SECONDS = 40
+UNKNOWN_ANSWER_LABELS = {
+    "ar": "لا أعرف",
+    "bn-BD": "আমি জানি না",
+    "en": "I don't know",
+    "fa": "نمی‌دانم",
+    "nl": "Ik weet het niet",
+}
 
 
 class ReadingPage(tk.Frame):
@@ -222,12 +229,20 @@ class ReadingPage(tk.Frame):
 
         max_options = max(len(question.options) for question in self.questions)
         is_right_to_left = self.material.language_code in ("ar", "fa")
-        for option_index in range(max_options):
+        for option_index in range(max_options + 1):
+            is_unknown_option = option_index == max_options
             button = tk.Radiobutton(
                 self.option_frame,
-                text="",
+                text=(
+                    format_text_for_display(
+                        UNKNOWN_ANSWER_LABELS[self.material.language_code],
+                        self.material.language_code,
+                    )
+                    if is_unknown_option
+                    else ""
+                ),
                 variable=self.answer_var,
-                value=str(option_index + 1),
+                value="unknown" if is_unknown_option else str(option_index + 1),
                 command=self._answer_selected,
                 font=FONT,
                 bg=SURFACE_COLOR,
@@ -268,6 +283,15 @@ class ReadingPage(tk.Frame):
                         self.material.language_code,
                     ),
                     value=str(option_index + 1),
+                )
+                button.pack(fill="x", pady=5)
+            elif option_index == len(self.option_buttons) - 1:
+                button.config(
+                    text=format_text_for_display(
+                        UNKNOWN_ANSWER_LABELS[self.material.language_code],
+                        self.material.language_code,
+                    ),
+                    value="unknown",
                 )
                 button.pack(fill="x", pady=5)
             else:
@@ -322,10 +346,12 @@ class ReadingPage(tk.Frame):
         if not selected_option:
             self.question_status.config(text="Select an answer before continuing.")
             return
+        if selected_option == "unknown":
+            self._record_answer(None, is_unknown=True)
+        else:
+            self._record_answer(int(selected_option) - 1)
 
-        self._record_answer(int(selected_option) - 1)
-
-    def _record_answer(self, selected_index):
+    def _record_answer(self, selected_index, is_unknown=False):
         """Save the answer and advance to the next question or completion view."""
         if self.material is None or self.question_shown_at is None:
             raise RuntimeError("No comprehension question is currently active.")
@@ -343,9 +369,13 @@ class ReadingPage(tk.Frame):
                 "question": question.question,
                 "correct_answer": question.options[question.correct_option - 1],
                 "player_answer": (
-                    question.options[selected_index]
-                    if selected_index is not None
-                    else None
+                    UNKNOWN_ANSWER_LABELS[self.material.language_code]
+                    if is_unknown
+                    else (
+                        question.options[selected_index]
+                        if selected_index is not None
+                        else None
+                    )
                 ),
                 "show_question": self.question_shown_at.isoformat(
                     timespec="milliseconds"

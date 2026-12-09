@@ -50,6 +50,8 @@ def build_session_flow(activity: str) -> tuple[str, ...]:
     if condition == "no_break":
         return (
             "study_1",
+            "no_break_transition",
+            "study_2",
             "d2_pre",
             "pasat_pre",
             "comprehension",
