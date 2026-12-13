@@ -146,7 +146,7 @@ def _split_sections(content: str, language_code: str) -> tuple[str, ...]:
 
     section_texts = []
     for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(content) # posion of the next section
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(content) # posion of the next section -- i need to store this value as number of sections readed 
         section = content[match.start():end].strip()
         if not section:
             raise ValueError(

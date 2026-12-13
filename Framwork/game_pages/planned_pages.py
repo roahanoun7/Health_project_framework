@@ -42,10 +42,11 @@ class StudySessionPage(tk.Frame):
             session_info, text="", font=FONT, bg=BG_COLOR, fg=FG_COLOR
         )
         self.section_status.pack(side="left")
-        self.timer_label = tk.Label(
-            session_info, text="", font=FONT, bg=BG_COLOR, fg=FG_COLOR
-        )
-        self.timer_label.pack(side="right")
+        # this should be hidden 
+       # self.timer_label = tk.Label(
+        #    session_info, text="", font=FONT, bg=BG_COLOR, fg=FG_COLOR
+        #)
+        #self.timer_label.pack(side="right")
         navigation = tk.Frame(self, bg=BG_COLOR)
         navigation.pack(pady=(0, 8))
         self.next_section_button = tk.Button(
@@ -112,6 +113,7 @@ class StudySessionPage(tk.Frame):
             self.timer_id = None
         self.material = material
         self.section_index = first_section_index
+        self.first_section_index = first_section_index
         self.title_label.config(text=session_label)
         self._show_section()
         self.started_at = datetime.now().astimezone()
@@ -193,6 +195,17 @@ class StudySessionPage(tk.Frame):
                 self.controller.reading_sections_read,
                 self.section_index + 1,
             )
+            stage = getattr(self.controller, "current_stage", None)
+            study_counts = getattr(
+                self.controller,
+                "study_sections_read",
+                {"study_1": 0, "study_2": 0},
+            )
+            if stage in ("study_1", "study_2"):
+                study_counts[stage] = max(
+                    study_counts.get(stage, 0),
+                    self.section_index + 1 - self.first_section_index,
+                )
 
     def next_section(self):
         if self.material is None:
@@ -208,8 +221,8 @@ class StudySessionPage(tk.Frame):
         if not self.active:
             return
         remaining = max(0, ceil(self.deadline - time.monotonic()))
-        minutes, seconds = divmod(remaining, 60)
-        self.timer_label.config(text=f"Time remaining: {minutes:02d}:{seconds:02d}")
+        #minutes, seconds = divmod(remaining, 60)
+        #self.timer_label.config(text=f"Time remaining: {minutes:02d}:{seconds:02d}")
         if remaining == 0:
             self._finish_session()
             return

@@ -4,7 +4,7 @@
 
 import tkinter as tk
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 from tkinter import ttk
 from typing import Optional
 from game_pages.between_page import BetweenGamesPage
@@ -101,9 +101,15 @@ class App(tk.Tk):
         self.reading_QA_results = []  # Stores each reading question, selected answer, and whether it was correct.
         self.reading_material: Optional[ReadingMaterial] = None
         self.reading_sections_read = 0
+        self.study_sections_read = {"study_1": 0, "study_2": 0}
 
         # Create a session-specific random sequence so each run generates different game stimuli.
-        self.date_time = datetime.now().isoformat()
+        self.date_time = (
+            datetime.now(timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
+        self.session_id = ""
         self.random_seed = self.date_time
         random.seed(self.random_seed)
 
@@ -407,8 +413,14 @@ class App(tk.Tk):
             topic_id,
         )
         self.reading_sections_read = 0
+        self.study_sections_read = {"study_1": 0, "study_2": 0}
+        session_started_at = datetime.now(timezone.utc)
         self.participant_name.set(assignment.participant_name)
         self.participant_id = f"Participant {assignment.participant_number}"
+        self.session_id = (
+            f"P{assignment.participant_number:02d}_"
+            f"{session_started_at.strftime('%Y%m%d_%H%M%S')}"
+        )
         self.participant_language = assignment.language
         self.session_number = assignment.session
         self.week_number = assignment.week
@@ -416,7 +428,14 @@ class App(tk.Tk):
         self.activity_condition = assignment.activity
         self.game_timestamps = {}
         self.pasat_results = {}
-        self.date_time = datetime.now().isoformat()
+        self.d2_results = {}
+        self.reading_QA_results = []
+        self.QA_done = 0
+        self.date_time = (
+            session_started_at
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
         self.random_seed = self.date_time
         random.seed(self.random_seed)
         self.flow = build_session_flow(assignment.activity)
@@ -455,6 +474,7 @@ class App(tk.Tk):
             self.frames["AttentionPracticeApp"].start_game(
                 condition=self.activity_condition,
                 timepoint=timepoint,
+                session_id=self.session_id,
             )
         elif stage == "no_break_transition":
             self.show_frame("PendingStagePage")

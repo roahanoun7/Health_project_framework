@@ -5,9 +5,11 @@ import random
 import secrets
 import time
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import ttk
+
+import yaml
 
 
 CONDITIONS = ("no_break", "walking_break", "doomscrolling_break")
@@ -20,6 +22,7 @@ TIMEPOINTS = ("pre_break", "after_break", "end_of_experiment")
 CSV_FIELDS = (
     "record_type",
     "run_id",
+    "session_id",
     "participant_id",
     "session",
     "condition",
@@ -30,11 +33,21 @@ CSV_FIELDS = (
     "n_wrong",
     "n_missed",
     "percent_correct",
-    "rt_ms",
-    "mean_rt_ms",
+    "round_elapsed_ms",
+    "mean_round_elapsed_ms",
     "n_enter_presses",
     "timed_out",
 )
+
+
+def _default_results_path():
+    config_path = Path(__file__).resolve().parents[1] / "Framwork" / "config.yaml"
+    with config_path.open(encoding="utf-8") as config_file:
+        config = yaml.safe_load(config_file)
+    results_folder = Path(config["data_folder_path"])
+    if not results_folder.is_absolute():
+        results_folder = config_path.parent / results_folder
+    return results_folder / "attention_practice_results_v2.csv"
 
 
 def make_symbol(is_target):
@@ -62,6 +75,7 @@ class AttentionPracticeApp(tk.Frame):
         condition="no_break",
         timepoint="pre_break",
         results_path=None,
+        session_id=None,
     ):
         if session not in range(1, 25):
             raise ValueError("session must be between 1 and 24")
@@ -76,15 +90,14 @@ class AttentionPracticeApp(tk.Frame):
         self.items_per_round = items_per_round
         self.seconds_per_round = seconds_per_round
         self.participant_id = participant_id
+        self.session_id = session_id or self._make_session_id(participant_id)
         self.session = session
         self.condition = condition
         self.timepoint = timepoint
         self.results_path = (
             Path(results_path)
             if results_path is not None
-            else Path(__file__).parent
-            / "Results_Data"
-            / "attention_practice_results.csv"
+            else _default_results_path()
         )
         self.start_new_run()
         self.timer_id = None
@@ -110,6 +123,17 @@ class AttentionPracticeApp(tk.Frame):
         self.page.pack(fill="both", expand=True)
         self.show_start_page()
 
+    @staticmethod
+    def _make_session_id(participant_id):
+        """Create a session ID for standalone runs outside the main app."""
+        participant_number = participant_id.removeprefix("Participant ").strip()
+        if participant_number.isdigit():
+            participant_code = f"P{int(participant_number):02d}"
+        else:
+            participant_code = participant_id.strip().replace(" ", "_") or "PENDING"
+        started_at = datetime.now(timezone.utc)
+        return f"{participant_code}_{started_at.strftime('%Y%m%d_%H%M%S')}"
+
     def start_new_run(self):
         self.run_id = secrets.token_urlsafe(12)
         self.round_number = 0
@@ -121,11 +145,14 @@ class AttentionPracticeApp(tk.Frame):
         self.run_summary = None
         self.game_started_at = None
 
-    def start_game(self, condition=None, timepoint=None):
+    def start_game(self, condition=None, timepoint=None, session_id=None):
         """Reset the D2 run and show its condition-selection screen."""
         if self.controller is not None:
             self.participant_id = self.controller.participant_id
             self.session = self.controller.session_number
+            self.session_id = self.controller.session_id
+        elif session_id is not None:
+            self.session_id = session_id
         if condition is not None:
             if condition not in CONDITIONS:
                 raise ValueError(f"condition must be one of: {', '.join(CONDITIONS)}")
@@ -205,7 +232,7 @@ class AttentionPracticeApp(tk.Frame):
 
     def start_round(self):
         if self.round_number == 0:
-            self.game_started_at = datetime.now().astimezone()
+            self.game_started_at = datetime.now(timezone.utc)
         self.round_number += 1
         targets = {
             i
@@ -366,7 +393,7 @@ class AttentionPracticeApp(tk.Frame):
         )
         if timed_out:
             elapsed_seconds = self.seconds_per_round
-        rt_ms = round(elapsed_seconds * 1000)
+        round_elapsed_ms = round(elapsed_seconds * 1000)
         selected = {
             i for i, variable in enumerate(self.selections) if variable.get()
         }
@@ -384,20 +411,23 @@ class AttentionPracticeApp(tk.Frame):
             {
                 "record_type": "round",
                 "run_id": self.run_id,
+                "session_id": self.session_id,
                 "participant_id": self.participant_id,
                 "session": self.session,
                 "condition": self.condition,
                 "timepoint": self.timepoint,
-                "timestamp": datetime.now().astimezone().isoformat(
-                    timespec="seconds"
+                "timestamp": (
+                    datetime.now(timezone.utc)
+                    .isoformat(timespec="milliseconds")
+                    .replace("+00:00", "Z")
                 ),
                 "round_number": self.round_number,
                 "n_correct": hits,
                 "n_wrong": false_alarms,
                 "n_missed": misses,
                 "percent_correct": round(percent_correct, 2),
-                "rt_ms": rt_ms,
-                "mean_rt_ms": rt_ms,
+                "round_elapsed_ms": round_elapsed_ms,
+                "mean_round_elapsed_ms": "",
                 "n_enter_presses": self.round_enter_presses,
                 "timed_out": timed_out,
             }
@@ -417,9 +447,11 @@ class AttentionPracticeApp(tk.Frame):
             else 0
         )
         completed_times = [
-            row["rt_ms"] for row in self.round_results if not row["timed_out"]
+            row["round_elapsed_ms"]
+            for row in self.round_results
+            if not row["timed_out"]
         ]
-        mean_rt_ms = (
+        mean_round_elapsed_ms = (
             round(sum(completed_times) / len(completed_times), 2)
             if completed_times
             else ""
@@ -427,20 +459,23 @@ class AttentionPracticeApp(tk.Frame):
         summary = {
             "record_type": "run_summary",
             "run_id": self.run_id,
+            "session_id": self.session_id,
             "participant_id": self.participant_id,
             "session": self.session,
             "condition": self.condition,
             "timepoint": self.timepoint,
-            "timestamp": datetime.now().astimezone().isoformat(
-                timespec="seconds"
+            "timestamp": (
+                datetime.now(timezone.utc)
+                .isoformat(timespec="milliseconds")
+                .replace("+00:00", "Z")
             ),
             "round_number": "total",
             "n_correct": self.total_hits,
             "n_wrong": self.total_false_alarms,
             "n_missed": self.total_misses,
             "percent_correct": round(total_percent_correct, 2),
-            "rt_ms": "",
-            "mean_rt_ms": mean_rt_ms,
+            "round_elapsed_ms": "",
+            "mean_round_elapsed_ms": mean_round_elapsed_ms,
             "n_enter_presses": sum(
                 row["n_enter_presses"] for row in self.round_results
             ),
@@ -488,7 +523,7 @@ class AttentionPracticeApp(tk.Frame):
             self.winfo_toplevel().destroy()
             return
 
-        finished_at = datetime.now().astimezone()
+        finished_at = datetime.now(timezone.utc)
         run_results = {
             "run_id": self.run_id,
             "session": self.session,
@@ -498,7 +533,9 @@ class AttentionPracticeApp(tk.Frame):
             "total_wrong": self.total_false_alarms,
             "total_missed": self.total_misses,
             "percent_correct": self.run_summary["percent_correct"],
-            "mean_rt_ms": self.run_summary["mean_rt_ms"],
+            "mean_round_elapsed_ms": self.run_summary[
+                "mean_round_elapsed_ms"
+            ],
             "enter_presses": self.run_summary["n_enter_presses"],
         }
         result_prefix = f"d2_{self.timepoint}"
@@ -557,7 +594,7 @@ class AttentionPracticeApp(tk.Frame):
             "hits": "Hits",
             "wrong": "Wrong",
             "missed": "Missed",
-            "time": "Time (ms)",
+            "time": "Round elapsed (ms)",
             "enter": "Enter presses",
         }
         widths = {
@@ -580,7 +617,7 @@ class AttentionPracticeApp(tk.Frame):
                     row["n_correct"],
                     row["n_wrong"],
                     row["n_missed"],
-                    row["rt_ms"],
+                    row["round_elapsed_ms"],
                     row["n_enter_presses"],
                 ),
             )
@@ -604,9 +641,11 @@ class AttentionPracticeApp(tk.Frame):
         results_table.pack(fill="x")
 
         completed_times = [
-            row["rt_ms"] for row in self.round_results if not row["timed_out"]
+            row["round_elapsed_ms"]
+            for row in self.round_results
+            if not row["timed_out"]
         ]
-        mean_rt_ms = (
+        mean_round_elapsed_ms = (
             sum(completed_times) / len(completed_times) if completed_times else 0
         )
         ttk.Label(
@@ -621,7 +660,7 @@ class AttentionPracticeApp(tk.Frame):
         ).pack(pady=4)
         ttk.Label(
             results_page,
-            text=f"Mean response time: {mean_rt_ms:.0f} ms",
+            text=f"Mean round duration: {mean_round_elapsed_ms:.0f} ms",
             style="Instructions.TLabel",
         ).pack(pady=4)
         ttk.Label(
@@ -650,6 +689,7 @@ def run_test(
     condition="no_break",
     timepoint="pre_break",
     results_path=None,
+    session_id=None,
 ):
     root = tk.Tk()
     screen_width = root.winfo_screenwidth()
@@ -669,6 +709,7 @@ def run_test(
         condition=condition,
         timepoint=timepoint,
         results_path=results_path,
+        session_id=session_id,
     )
     app.pack(fill="both", expand=True)
     root.mainloop()

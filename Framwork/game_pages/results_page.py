@@ -4,7 +4,6 @@
 
 import tkinter as tk
 import yaml
-import numpy as np
 import pandas as pd
 import os
 from pathlib import Path
@@ -73,14 +72,24 @@ class ResultsPage(tk.Frame):
 
     def save_results(self):
         """saves results of all the games, uses pandas to save all the scores, appends data to already existing dataframe if it already exists in given folder path"""
-        participant_name = self.controller.participant_name.get().strip()
         questionnaire_answers = self.controller.questionnaire_answers
         post_test_answers = self.controller.post_test_answers
         d2_results = self.controller.d2_results
         pasat_results = self.controller.pasat_results
 
-        QA_score = self.controller.QA_done 
+        qa_done = self.controller.QA_done
         reading_QA_results = self.controller.reading_QA_results
+        reading_sections_read = getattr(
+            self.controller, "reading_sections_read", 0
+        )
+        study_sections_read = getattr(
+            self.controller,
+            "study_sections_read",
+            {"study_1": 0, "study_2": 0},
+        )
+        qa_score = sum(
+            result["is_correct"] is True for result in reading_QA_results
+        )
 
         date_time = self.controller.date_time
         random_seed = self.controller.random_seed
@@ -88,19 +97,22 @@ class ResultsPage(tk.Frame):
 
         # ======== main df ========
         main_data = {
-            'participant_name': participant_name,
+            'session_id': self.controller.session_id,
             'participant_id': self.controller.participant_id,
             'participant_language': self.controller.participant_language,
             'week': self.controller.week_number,
             'session': self.controller.session_number,
             'scheduled_activity': self.controller.scheduled_activity,
-            'date_time': pd.to_datetime(date_time),
+            'date_time': date_time,
             'seed': random_seed,
             **questionnaire_answers,
             **post_test_answers,
             **d2_results,
-            'QA_done': QA_score,
-            'QA_score': np.nan # not developed yet 
+            'QA_done': qa_done,
+            'QA_score': qa_score,
+            'reading_sections_read': reading_sections_read,
+            'study_1_sections_read': study_sections_read.get("study_1", 0),
+            'study_2_sections_read': study_sections_read.get("study_2", 0),
         }
         for stage, result in pasat_results.items():
             main_data.update({
@@ -108,26 +120,60 @@ class ResultsPage(tk.Frame):
                 for key, value in result.items()
             })
         main_df = pd.DataFrame([main_data])
-        main_df.set_index(['participant_name', 'date_time'], inplace=True)
    
         # ======== game times df ========
         all_games = []
         for game in game_timestamps:
             for times in game_timestamps[game]:
-                digit_data = {'participant_name': participant_name, 'date_time': pd.to_datetime(date_time), "game_type": game, "start_time": pd.to_datetime(times[0]), "end_time": pd.to_datetime(times[1])}
+                digit_data = {
+                    'session_id': self.controller.session_id,
+                    'participant_id': self.controller.participant_id,
+                    'date_time': date_time,
+                    'game_type': game,
+                    'start_time': times[0],
+                    'end_time': times[1],
+                }
+                if game in ("study_1", "study_2"):
+                    digit_data["reading_sections_read"] = study_sections_read.get(
+                        game, 0
+                    )
                 digit_data.update(self.controller.pasat_results.get(game, {}))
+                d2_timepoint = {
+                    "d2_pre": (
+                        "end_of_experiment"
+                        if self.controller.activity_condition == "no_break"
+                        else "pre_break"
+                    ),
+                    "d2_post": "after_break",
+                }.get(game)
+                if d2_timepoint is not None:
+                    d2_prefix = f"d2_{d2_timepoint}_"
+                    d2_columns = {
+                        "total_correct": "d2_total_correct",
+                        "total_wrong": "d2_total_wrong",
+                        "total_missed": "d2_total_missed",
+                        "percent_correct": "d2_percent_correct",
+                        "mean_round_elapsed_ms": "d2_mean_round_elapsed_ms",
+                        "enter_presses": "d2_enter_presses",
+                    }
+                    digit_data.update(
+                        {
+                            output_column: d2_results[d2_prefix + source_column]
+                            for source_column, output_column in d2_columns.items()
+                            if d2_prefix + source_column in d2_results
+                        }
+                    )
                 all_games.append(digit_data)
 
         games_times_df = pd.DataFrame(all_games)
-        if not games_times_df.empty:
-            games_times_df.set_index(['participant_name', 'date_time'], inplace=True)
 
         # ======== reading df ========
         all_reading = []
         for result in reading_QA_results:
             reading_data = {
-                'participant_name': participant_name,
-                'date_time': pd.to_datetime(date_time),
+                'session_id': self.controller.session_id,
+                'participant_id': self.controller.participant_id,
+                'date_time': date_time,
                 'context_id': result['context_id'],
                 'topic_id': result['topic_id'],
                 'language': result['language'],
@@ -136,32 +182,29 @@ class ResultsPage(tk.Frame):
                 'question': result['question'],
                 'correct_answer': result['correct_answer'],
                 'player_answer': result['player_answer'],
-                'show_question': pd.to_datetime(result['show_question']),
+                'is_correct': result['is_correct'],
+                'show_question': result['show_question'],
+                'answer_timestamp': result['answer_timestamp'],
             }
             all_reading.append(reading_data)
 
         read_df = pd.DataFrame(all_reading)
-        if not read_df.empty:
-            read_df.set_index(['participant_name', 'date_time'], inplace=True)
 
         # ======== add start-end timestamps to main df ========
-        for index in games_times_df.index.unique():
-            # .loc uses the participant_name/date_time index labels to select this session's rows.
-            participant_times = games_times_df.loc[index]
-            # Get each game separately so its first start and final end time can be added to the main dataframe.
-            for game_type in participant_times["game_type"].unique():
-                # Select rows for this game using their boolean mask; .loc selects rows by the game_type column labels.
-                stage_times = participant_times.loc[
-                    participant_times["game_type"] == game_type
+        if not games_times_df.empty:
+            for game_type in games_times_df["game_type"].unique():
+                stage_times = games_times_df.loc[
+                    games_times_df["game_type"] == game_type
                 ]
-                start = stage_times.iloc[0]["start_time"]
-                end = stage_times.iloc[-1]["end_time"]
-                main_df.loc[index, game_type + " start"] = pd.to_datetime(start)
-                main_df.loc[index, game_type + " end"] = pd.to_datetime(end)
+                main_df.loc[0, game_type + " start"] = stage_times.iloc[0][
+                    "start_time"
+                ]
+                main_df.loc[0, game_type + " end"] = stage_times.iloc[-1][
+                    "end_time"
+                ]
 
         self.save_df(main_df, 'main_df')
         self.save_df(games_times_df, "games_times_df")
-        #self.save_df(digit_span_df, "digit_span_df")
         self.save_df(read_df, "read_df")
 
         self.quit_app()
@@ -170,14 +213,15 @@ class ResultsPage(tk.Frame):
         """helper function to save and append new dataframe to already existing dataframe"""
         if len(df) == 0:
             return
-        df_path = os.path.join(self.dataframe_folder_path, f'{name}.csv')
-        if os.path.exists(df_path):
-            print(f"already an existing with the name: {name}.csv, combining dataframes")
-            existing_df = pd.read_csv(df_path, parse_dates=["date_time"])
-            existing_df.set_index(['participant_name', 'date_time'], inplace=True)
-            df = pd.concat([df, existing_df])
-        df.sort_index(inplace=True)
-        df.to_csv(df_path)
+        df_path = self.dataframe_folder_path / f'{name}_v2.csv'
+        if df_path.exists():
+            print(
+                f"already an existing with the name: {name}_v2.csv, "
+                "combining dataframes"
+            )
+            existing_df = pd.read_csv(df_path)
+            df = pd.concat([existing_df, df], ignore_index=True)
+        df.to_csv(df_path, index=False)
 
     def quit_app(self):
         self.master.quit()

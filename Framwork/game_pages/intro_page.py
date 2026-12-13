@@ -13,6 +13,12 @@ HEADER_FONT = ("Helvetica", 24, "bold")
 BG_COLOR = "#0f172a"
 FG_COLOR = "#e2e8f0"
 SEPARATOR_COLOR = "#334155"
+SLEEP_HOURS_STORAGE = {
+    'under 6': 'under_6',
+    '6-8': '6_to_8',
+    '8-10': '8_to_10',
+    'above 10': 'above_10',
+}
 
 
 class IntroPage(tk.Frame):
@@ -270,7 +276,7 @@ class IntroPage(tk.Frame):
             'ate_breakfast': self.breakfast_var.get(),
             'had_caffeine': self.caffeine_var.get(),
             'had_alcohol_last_24h': self.alcohol_var.get(),
-            'sleep_hours': self.sleep_hours_var.get().strip(),
+            'sleep_hours': SLEEP_HOURS_STORAGE[self.sleep_hours_var.get().strip()],
             'sleep_quality': self.sleep_quality_var.get(),
             'hours_awake': self.awake_hours_var.get().strip(),
             'screen_time': self.screen_time_var.get().strip(),

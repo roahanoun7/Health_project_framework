@@ -48,20 +48,31 @@ carries over, so the second study session starts at the next unread section.
 At the comprehension stage, the app presents one question per section read.
 Each question has a 10-second limit; unanswered questions are recorded as
 blank answers and the test advances automatically. Responses are saved in
-`read_df.csv` with their topic, language, section, and question IDs.
+`read_df_v2.csv` with their topic, language, section, question IDs, selected
+answer, correctness, and question/answer timestamps. The corresponding
+session summary and game intervals are saved in `main_df_v2.csv` and
+`games_times_df_v2.csv`. These fresh analysis files use pseudonymous
+participant IDs and include a shared `session_id` such as
+`P01_20261205_132255`; the legacy test CSVs are left untouched. D2
+`round_elapsed_ms` records time spent on a full round, and
+`mean_round_elapsed_ms` is the run-level mean of completed round durations.
 
 ## Start game
 After setting everything up, you then can run the game by calling: `Game.py` and try to play the game yourself.
 
 ## misc files
 
-Session tables are appended as CSV files under `data_folder_path`.
+Session tables are appended to fresh v2 CSV files under `data_folder_path`.
 When PASAT is run through `Game.py`, its summary metrics and start/end times
-are included in `games_times_df.csv`; stage-prefixed PASAT metrics are also
-saved in `main_df.csv`. Running `pasat.py` standalone displays the results but
+are included in `games_times_df_v2.csv`; stage-prefixed PASAT metrics are also
+saved in `main_df_v2.csv`. Running `pasat.py` standalone displays the results but
 does not save separate PASAT files.
-Use `QA_score_grader.py` to grade answers from `read_df.csv`; scores are saved
-to `main_df.csv`.
+D2 round and run-summary records are saved to
+`attention_practice_results_v2.csv` in the same configured results folder.
+The matching `d2_pre` and `d2_post` rows in `games_times_df_v2.csv` include
+the D2 correct, wrong, missed, accuracy, elapsed-time, and enter-press totals.
+`QA_score_grader.py` can recalculate automatic comprehension totals from
+`read_df_v2.csv` and save them in `main_df_v2.csv`.
 
 Combine Polar CSV data using `get_csv_files.py`. The script searches for folders
 named `polar`, combines their CSV files, and saves the result as `polar.csv`.

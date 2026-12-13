@@ -30,7 +30,7 @@ SESSIONS = ["1", "2", "3"]
 
 BASE = Path(__file__).parent
 AUDIO_DIR = BASE / "audio"    # spoken digits 1.wav ... 9.wav (create them with make_audio.py)
-USE_AUDIO = True              # False = no voice, even if the audio files exist
+USE_AUDIO = False              # False = no voice, even if the audio files exist
 
 # Colours and font
 BG, CARD, CARD2 = "#0f172a", "#1e293b", "#334155"
@@ -322,7 +322,7 @@ class PasatPage(tk.Frame):
             return
         self.info = {"participant_id": pid, "session": self.v_ses.get(),
                      "condition": self.v_con.get(), "timepoint": self.v_tp.get()}
-        self.practice_first = self.v_prac.get()
+        #self.practice_first = self.v_prac.get()
         self.show_instructions()
 
     def start_session(self, participant_id, session, condition, timepoint):
@@ -333,7 +333,7 @@ class PasatPage(tk.Frame):
             "condition": condition,
             "timepoint": timepoint,
         }
-        self.practice_first = True
+        self.practice_first = False
         self.show_instructions()
 
     # ---- screen 2: instructions ----

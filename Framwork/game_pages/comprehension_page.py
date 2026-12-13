@@ -4,7 +4,7 @@
 
 """Run the timed comprehension quiz and record participant answers."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from math import ceil
 import time
 import tkinter as tk
@@ -209,7 +209,7 @@ class ReadingPage(tk.Frame):
         self.sections_read = sections_read
         self.question_index = 0
         self.questions = questions_for_sections(material, sections_read)
-        self.started_at = datetime.now().astimezone()
+        self.started_at = datetime.now(timezone.utc)
         self.test_finished = False
         self.controller.reading_QA_results = []
         self.controller.QA_done = 0
@@ -298,7 +298,7 @@ class ReadingPage(tk.Frame):
                 button.pack_forget()
         self.question_status.config(text="")
         self.submit_answer_button.config(state="disabled")
-        self.question_shown_at = datetime.now().astimezone()
+        self.question_shown_at = datetime.now(timezone.utc)
         self.question_deadline = time.monotonic() + QUESTION_TIME_LIMIT_SECONDS
         self.question_view.tkraise()
         self._update_question_timer()
@@ -357,6 +357,16 @@ class ReadingPage(tk.Frame):
             raise RuntimeError("No comprehension question is currently active.")
         self._cancel_question_timer()
         question: ReadingQuestion = self.questions[self.question_index]
+        answer_timestamp = (
+            datetime.now(timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
+        is_correct = (
+            None
+            if is_unknown or selected_index is None
+            else selected_index == question.correct_option - 1
+        )
         self.controller.reading_QA_results.append(
             {
                 "context_id": (
@@ -377,9 +387,11 @@ class ReadingPage(tk.Frame):
                         else None
                     )
                 ),
+                "is_correct": is_correct,
                 "show_question": self.question_shown_at.isoformat(
                     timespec="milliseconds"
-                ),
+                ).replace("+00:00", "Z"),
+                "answer_timestamp": answer_timestamp,
             }
         )
         self.question_shown_at = None
@@ -397,7 +409,7 @@ class ReadingPage(tk.Frame):
             return
         self._cancel_question_timer()
         self.test_finished = True
-        finished_at = datetime.now().astimezone()
+        finished_at = datetime.now(timezone.utc)
         self.controller.add_game_timestamp(
             (
                 self.started_at.isoformat(timespec="milliseconds"),
