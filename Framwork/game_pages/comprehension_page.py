@@ -196,7 +196,7 @@ class ReadingPage(tk.Frame):
             len(material.sections) * QUESTIONS_PER_SECTION
         ):
             raise ValueError(
-                "The reading material must contain exactly two questions per section."
+                "The reading material must contain exactly one question per section."
             )
         if not 1 <= sections_read <= len(material.sections):
             raise ValueError(

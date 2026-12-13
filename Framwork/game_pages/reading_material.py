@@ -16,8 +16,8 @@ DEFAULT_DATA_DIRECTORY = (
     / "data"
     / "OmicsResearch_12_Topics_Without_Sections"
 )
-# Each section has two stored questions, but only one is presented.
-QUESTIONS_PER_SECTION = 2
+# Each section has one stored question, and it is presented.
+QUESTIONS_PER_SECTION = 1
 QUESTIONS_TO_PRESENT_PER_SECTION = 1
 
 # Map accepted participant language names to the codes used in data filenames.
