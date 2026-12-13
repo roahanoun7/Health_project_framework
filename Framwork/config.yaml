@@ -3,7 +3,7 @@ break_schedule_path: 'data/break_schedule.xlsx'
 participants_path: 'participants.local.yaml'
 
 reading_topics_by_session:
-  1: technology
+  1: agriculture
   2: agriculture
   3: animal_behaviour
   4: archaeology
