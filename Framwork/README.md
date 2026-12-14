@@ -45,9 +45,12 @@ the supplied `config.yaml`; sessions 21-24 must be added once their topic data
 is available. The `data_folder_path` setting is used for saving experiment results.
 Participants read one section at a time during each study session; progress
 carries over, so the second study session starts at the next unread section.
+For sessions with a break, a Continue page appears after Study session 2 before
+the comprehension questions.
 At the comprehension stage, the app presents one question per section read.
-Each question has a 10-second limit; unanswered questions are recorded as
-blank answers and the test advances automatically. Responses are saved in
+When a question's time limit expires, the test advances automatically and
+saves the selected answer; if no answer was selected, it saves a blank answer.
+Responses are saved in
 `read_df_v2.csv` with their topic, language, section, question IDs, selected
 answer, correctness, and question/answer timestamps. The corresponding
 session summary and game intervals are saved in `main_df_v2.csv` and

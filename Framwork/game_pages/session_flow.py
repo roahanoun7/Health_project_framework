@@ -67,6 +67,7 @@ def build_session_flow(activity: str) -> tuple[str, ...]:
         "d2_post",
         "pasat_post",
         "study_2",
+        "comprehension_transition",
         "comprehension",
         "post_survey",
         "results",

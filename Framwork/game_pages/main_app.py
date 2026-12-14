@@ -476,13 +476,18 @@ class App(tk.Tk):
                 timepoint=timepoint,
                 session_id=self.session_id,
             )
-        elif stage == "no_break_transition":
+        elif stage in ("no_break_transition", "comprehension_transition"):
             self.show_frame("PendingStagePage")
-            self.frames["PendingStagePage"].show_stage(
-                "No break",
-                "There is no break for you. "
-                "Press Continue to begin Study session 2.",
-            )
+            if stage == "no_break_transition":
+                title = "No break"
+                message = (
+                    "There is no break for you. "
+                    "Press Continue to begin Study session 2."
+                )
+            else:
+                title = "Study session complete"
+                message = "Press Continue to begin the comprehension questions."
+            self.frames["PendingStagePage"].show_stage(title, message)
         elif stage in ("pasat_pre", "pasat_post"):
             self.show_frame("PasatPage")
             condition, timepoint = pasat_metadata_for_stage(

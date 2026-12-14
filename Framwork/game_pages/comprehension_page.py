@@ -323,7 +323,7 @@ class ReadingPage(tk.Frame):
             text=f"Time remaining: {remaining} seconds"
         )
         if remaining == 0:
-            self._record_answer(None)
+            self._record_current_answer()
             return
         self.question_timer_id = self.after(1000, self._update_question_timer)
 
@@ -331,6 +331,16 @@ class ReadingPage(tk.Frame):
         """Enable submission after the participant selects an answer."""
         self.question_status.config(text="")
         self.submit_answer_button.config(state="normal")
+
+    def _record_current_answer(self):
+        """Record the selected answer, or a blank answer if none was selected."""
+        selected_option = self.answer_var.get()
+        if not selected_option:
+            self._record_answer(None)
+        elif selected_option == "unknown":
+            self._record_answer(None, is_unknown=True)
+        else:
+            self._record_answer(int(selected_option) - 1)
 
     def submit_answer(self):
         """Validate the selected answer and record it if time remains."""
@@ -340,16 +350,12 @@ class ReadingPage(tk.Frame):
             self.question_deadline is not None
             and time.monotonic() >= self.question_deadline
         ):
-            self._record_answer(None)
+            self._record_current_answer()
             return
-        selected_option = self.answer_var.get()
-        if not selected_option:
+        if not self.answer_var.get():
             self.question_status.config(text="Select an answer before continuing.")
             return
-        if selected_option == "unknown":
-            self._record_answer(None, is_unknown=True)
-        else:
-            self._record_answer(int(selected_option) - 1)
+        self._record_current_answer()
 
     def _record_answer(self, selected_index, is_unknown=False):
         """Save the answer and advance to the next question or completion view."""
