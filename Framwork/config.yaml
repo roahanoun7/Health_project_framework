@@ -6,20 +6,20 @@ reading_topics_by_session:
   1: agriculture
   2: Psychology
   3: animal_behaviour
-  4: archaeology
-  5: climate_change
-  6: cultural_heritage
-  7: economics
-  8: education
-  9: health_medicine
-  10: history
-  11: language
-  12: media_and_communication
-  13: Ocean_and_Marine_Life
-  14: Philosophy
-  15: Psychology 
-  16: Renewable_Energy
-  17: Sociology
-  18: Sport_and_Exercise
-  19: Transport_Systems
-  20: Urban_Development
+  4: economics
+  5: education
+  6: health_medicine
+  7: history
+  8: media_and_communication
+  9: Ocean_and_Marine_Life
+  10: Philosophy
+  11: Psychology
+  12: Renewable_Energy
+  13: Sociology
+  14: Sport_and_Exercise
+  15: Transport_Systems
+  16: Urban_Development
+  17: archaeology
+  18: climate_change
+  19: cultural_heritage
+  20: language
